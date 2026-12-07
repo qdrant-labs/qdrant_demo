@@ -22,6 +22,7 @@ async function callNew(q, mode) {
     json(b) {
       out.body = b;
     },
+    setHeader() {},
   };
   const t = Date.now();
   await handler({ query: { q, mode } }, res);

@@ -39,8 +39,11 @@ createServer(async (req, res) => {
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify(body));
       },
+      setHeader(name, value) {
+        res.setHeader(name, value);
+      },
     };
-    await route({ query: Object.fromEntries(url.searchParams) }, reply);
+    await route({ method: req.method, query: Object.fromEntries(url.searchParams) }, reply);
     return;
   }
 

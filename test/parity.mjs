@@ -22,6 +22,7 @@ async function local(q, mode) {
     json(body) {
       out.body = body;
     },
+    setHeader() {},
   };
   const started = Date.now();
   await handler({ query: { q, mode } }, res);

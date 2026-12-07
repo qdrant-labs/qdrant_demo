@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { highlight } from "../frontend/api/search.ts";
+import handler, { highlight } from "../frontend/api/search.ts";
 
 // Expected values were produced by running the Python this replaces
 // (qdrant_demo/text_searcher.py, TextSearcher.highlight) on the same inputs.
@@ -49,3 +49,34 @@ for (const { text, q, want } of CASES) {
     assert.equal(highlight(text, q), want);
   });
 }
+
+// Neither of these reaches the cluster: the handler answers before any request.
+async function call(req) {
+  const out = { headers: {} };
+  const res = {
+    status(code) {
+      out.code = code;
+      return this;
+    },
+    json(body) {
+      out.body = body;
+    },
+    setHeader(name, value) {
+      out.headers[name] = value;
+    },
+  };
+  await handler(req, res);
+  return out;
+}
+
+test("only GET is allowed", async () => {
+  const out = await call({ method: "POST", query: { q: "drones" } });
+  assert.equal(out.code, 405);
+  assert.equal(out.headers.Allow, "GET");
+});
+
+test("an empty query returns no results", async () => {
+  const out = await call({ method: "GET", query: { q: "  " } });
+  assert.equal(out.code, 200);
+  assert.deepEqual(out.body.result, []);
+});
