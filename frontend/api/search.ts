@@ -69,11 +69,25 @@ export function highlight(text: string, q: string): string {
   return text;
 }
 
-type Req = { query: Record<string, string | string[] | undefined> };
-type Res = { status(code: number): Res; json(body: unknown): void };
+const MAX_QUERY_LENGTH = 256;
+
+type Req = { method?: string; query: Record<string, string | string[] | undefined> };
+type Res = {
+  status(code: number): Res;
+  json(body: unknown): void;
+  setHeader(name: string, value: string): unknown;
+};
 
 export default async function handler(req: Req, res: Res) {
-  const q = String(req.query.q ?? "");
+  if (req.method && req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    res.status(405).json({ detail: "Method not allowed." });
+    return;
+  }
+
+  // Longer input is cut rather than refused: "find similar" sends a whole
+  // description, and its opening is enough to search on.
+  const q = String(req.query.q ?? "").slice(0, MAX_QUERY_LENGTH);
   // Back-compat with the older frontend, which passed `neural` (bool) rather
   // than a mode. Explicit `mode` always wins. Anything unrecognised falls
   // through to semantic, which is what the Python did too.
@@ -131,6 +145,8 @@ export default async function handler(req: Req, res: Res) {
     }
 
     const result = points.map((p) => ({ ...p.payload, score: p.score }));
+    // The same query gives everyone the same answer, so the CDN can hold it.
+    res.setHeader("Cache-Control", "public, s-maxage=60");
     res.status(200).json({
       result,
       stats: {
